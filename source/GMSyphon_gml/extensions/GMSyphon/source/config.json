@@ -1,0 +1,39 @@
+{
+  "$schema": "./extgen.schema.json",
+  "input": "spec.gmidl",
+  "root": "./",
+  "profile": "Full",
+  "gamemaker": {
+    "wrappers": {
+      "outputFile": "../../../scripts/GMSyphon_API/GMSyphon_API.gml"
+    },
+    "runtime": {
+      "outputFile": "../../../scripts/ExtensionCore_api/ExtensionCore_api.gml"
+    },
+    "extension": {
+      "mode": "patch",
+      "outputFile": "../../../extensions/GMSyphon/GMSyphon.yy"
+    },
+    "injectors": {}
+  },
+  "targets": {
+    "sourceFolder": "./native",
+    "sourceFile": "{0}_native",
+    "macos": {}
+  },
+  "extras": {
+    "docs": {
+      "outputFile": "../../../../../docs/extgen_docs.js"
+    }
+  },
+  "build": {
+    "emitCmake": true,
+    "cmake": {
+      "cppStandard": 17,
+      "cppExtensions": false,
+      "strictWarnings": true,
+      "useThirdParty": true,
+      "emitPresets": true
+    }
+  }
+}

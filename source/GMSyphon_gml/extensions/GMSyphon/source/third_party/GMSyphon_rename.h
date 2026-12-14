@@ -1,0 +1,27 @@
+// Other names for Syphon's Objective-C classes, whose names are global in a process: the game may hold another copy of
+// Syphon (another extension, a plug-in). Forced into every Syphon source by CMakeLists.txt; include it before the headers.
+#pragma once
+
+#define SyphonCFMessageReceiver GMSyphon_SyphonCFMessageReceiver
+#define SyphonCFMessageSender GMSyphon_SyphonCFMessageSender
+#define SyphonClientBase GMSyphon_SyphonClientBase
+#define SyphonClientConnectionManager GMSyphon_SyphonClientConnectionManager
+#define SyphonGLShader GMSyphon_SyphonGLShader
+#define SyphonGLVertices GMSyphon_SyphonGLVertices
+#define SyphonIOSurfaceImageCore GMSyphon_SyphonIOSurfaceImageCore
+#define SyphonIOSurfaceImageLegacy GMSyphon_SyphonIOSurfaceImageLegacy
+#define SyphonImageBase GMSyphon_SyphonImageBase
+#define SyphonMessageQueue GMSyphon_SyphonMessageQueue
+#define SyphonMessageReceiver GMSyphon_SyphonMessageReceiver
+#define SyphonMessageSender GMSyphon_SyphonMessageSender
+#define SyphonOpenGLClient GMSyphon_SyphonOpenGLClient
+#define SyphonOpenGLImage GMSyphon_SyphonOpenGLImage
+#define SyphonOpenGLServer GMSyphon_SyphonOpenGLServer
+#define SyphonServerBase GMSyphon_SyphonServerBase
+#define SyphonServerConnectionManager GMSyphon_SyphonServerConnectionManager
+#define SyphonServerDirectory GMSyphon_SyphonServerDirectory
+#define SyphonServerGLShader GMSyphon_SyphonServerGLShader
+#define SyphonServerGLVertices GMSyphon_SyphonServerGLVertices
+#define SyphonServerRendererCoreGL GMSyphon_SyphonServerRendererCoreGL
+#define SyphonServerRendererGL GMSyphon_SyphonServerRendererGL
+#define SyphonServerRendererLegacyGL GMSyphon_SyphonServerRendererLegacyGL

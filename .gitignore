@@ -1,0 +1,10 @@
+# build trees and test output
+**/source/out/
+output/
+# binaries built by CMake into the extension folder and the reference tools
+source/GMSyphon_gml/extensions/GMSyphon/*.pdb
+source/GMSyphon_gml/extensions/GMSyphon/*.lib
+source/GMSyphon_gml/extensions/GMSyphon/*.exp
+tools/ref/out/
+.DS_Store
+__pycache__/

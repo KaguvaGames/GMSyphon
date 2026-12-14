@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMSyphon_Tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMSyphon_Tools",
+  "parent":{"name":"GMSyphon","path":"folders/GMSyphon.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

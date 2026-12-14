@@ -1,0 +1,350 @@
+[gml_api]
+module GMSyphon;
+
+// GMSyphon: live video between a GameMaker game and other programs on the same Mac (OBS, VDMX, Resolume, MadMapper,
+// TouchDesigner...) with Syphon (https://syphon.github.io). The picture stays on the GPU: the sender publishes an
+// IOSurface and receivers draw it directly.
+//
+// GMSpout (Windows), GMSyphon (macOS) and GMNDI (network) have the same functions with a different prefix.
+//
+// Pictures: the syphon_sender_send_* / syphon_receiver_receive_* functions (surfaces and buffers) are in the GMSyphon_Tools script.
+//
+// Errors: functions that do something return a SyphonError (Ok = 0, failures < 0); getters return a plain value and set
+// syphon_last_error_code().
+//
+// Events (sources, receivers, senders) come back through the callbacks, on the game's thread, on a later frame.
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+enum SyphonError : int32
+{
+    Ok = 0,
+    InvalidHandle = -1,    // no such sender / receiver (never created, or destroyed)
+    InvalidArgument = -2,  // a value out of range, an empty name, a surface that does not exist
+    Unsupported = -3,      // this platform or format cannot do it
+    NoGraphics = -4,       // the game's graphics device is not available, or no surface is the render target
+    NotConnected = -5,     // the receiver's source is not there (yet)
+    NoFrame = -6,          // connected, but no picture has arrived yet
+    GraphicsFailed = -7,   // a graphics call failed; syphon_last_error() has the details
+    RegisterFailed = -8,   // the sender could not be announced to the other programs
+    BufferTooSmall = -9,   // the buffer does not hold width * height * 4 bytes
+    RuntimeMissing = -10   // the runtime library is not installed (only GMNDI needs one)
+}
+
+// syphon_sender_set_alpha(sender, mode): what happens to the surface's alpha channel
+[global, bind = typed_gml]
+enum SyphonAlpha : int32
+{
+    Keep = 0,          // sent as it is (the default)
+    Opaque = 1,        // alpha becomes 1: for the application surface, whose alpha is often leftovers of blending
+    Premultiply = 2,   // colour is multiplied by alpha (what VJ programs usually expect of see-through pictures)
+    Unpremultiply = 3  // colour is divided by alpha (for surfaces that already are premultiplied)
+}
+
+// syphon_sender_set_format(sender, format), and the format of a received picture
+[global, bind = typed_gml]
+enum SyphonFormat : int32
+{
+    Bgra8 = 0,         // 8 bits per channel: every program understands it (the default)
+    Rgba8 = 1,         // not used by Syphon (Unsupported)
+    Rgba16Float = 2,   // not used by Syphon (Unsupported)
+    Other = 3          // a received picture in another format (it still arrives converted)
+}
+
+// SyphonReceiverEvent.kind
+[global, bind = typed_gml]
+enum SyphonReceiverEventKind : int32
+{
+    Connected = 0,     // the source was found (also when it comes back)
+    Disconnected = 1,  // the source went away; the receiver keeps waiting for it
+    Changed = 2,       // the picture's size or format is known now, or changed
+    Failed = 3         // the picture cannot be read: see .error and .message. Sent once until something changes
+}
+
+// SyphonSenderEvent.kind
+[global, bind = typed_gml]
+enum SyphonSenderEventKind : int32
+{
+    Started = 0,           // the first frame was sent: other programs see the sender now, under .name
+    ReceiversChanged = 1,  // the first program started watching (.receivers 1) or the last one stopped (0)
+    Failed = 2             // sending failed: see .error and .message. Sent once until a frame goes out again
+}
+
+// SyphonSourceEvent.kind
+[global, bind = typed_gml]
+enum SyphonSourceEventKind : int32
+{
+    Added = 0,
+    Removed = 1,
+    Changed = 2   // its size, format or name changed
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Structs
+// ---------------------------------------------------------------------------------------------------------------------
+
+// One sender of another program (or of this game)
+[global]
+class `[[SyphonSource]]` prototype Object
+{
+    // What to give syphon_receiver_create to pick exactly this one: a unique id, new each time the other program starts
+    [field] property id : string { get; set; }
+    // The sender's name; several programs may use the same one, and it can be ""
+    [field] property name : string { get; set; }
+    // The program it comes from ("obs64", "Resolume Arena"); "" when unknown
+    [field] property app : string { get; set; }
+    // 0: the size is only known after connecting (SyphonReceiverEventKind.Changed)
+    [field] property width : int32 { get; set; }
+    [field] property height : int32 { get; set; }
+    [field] property format : int32 { get; set; }
+    // true for a sender made by this game
+    [field] property is_own : bool { get; set; }
+}
+
+// syphon_get_sources()
+[global]
+class `[[SyphonSourceList]]` prototype Object
+{
+    // SyphonError
+    [field] property error : int32 { get; set; }
+    [field] property count : int32 { get; set; }
+    [field, type_hint = `SyphonSource[]`]
+    property sources : gmval { get; set; }
+}
+
+// The only argument of the syphon_set_on_sources callback
+[global]
+class `[[SyphonSourceEvent]]` prototype Object
+{
+    // SyphonSourceEventKind
+    [field] property kind : int32 { get; set; }
+    [field] property id : string { get; set; }
+    [field] property name : string { get; set; }
+    [field] property app : string { get; set; }
+    [field] property width : int32 { get; set; }
+    [field] property height : int32 { get; set; }
+    [field] property is_own : bool { get; set; }
+}
+
+// The only argument of a receiver's callback
+[global]
+class `[[SyphonReceiverEvent]]` prototype Object
+{
+    // The receiver (what syphon_receiver_create returned)
+    [field] property receiver : int32 { get; set; }
+    // SyphonReceiverEventKind
+    [field] property kind : int32 { get; set; }
+    // The source's id, name and program
+    [field] property id : string { get; set; }
+    [field] property name : string { get; set; }
+    [field] property app : string { get; set; }
+    // The picture's size (0 while unknown) and SyphonFormat
+    [field] property width : int32 { get; set; }
+    [field] property height : int32 { get; set; }
+    [field] property format : int32 { get; set; }
+    // SyphonError and its message (Failed), else 0 and ""
+    [field] property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+}
+
+// The only argument of a sender's callback
+[global]
+class `[[SyphonSenderEvent]]` prototype Object
+{
+    // The sender (what syphon_sender_create returned)
+    [field] property sender : int32 { get; set; }
+    // SyphonSenderEventKind
+    [field] property kind : int32 { get; set; }
+    // The name other programs see
+    [field] property name : string { get; set; }
+    // See syphon_sender_get_receiver_count
+    [field] property receivers : int32 { get; set; }
+    // SyphonError and its message (Failed), else 0 and ""
+    [field] property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Library
+// ---------------------------------------------------------------------------------------------------------------------
+
+// "GMSyphon 1.0.0 (...)": with the version of the library it uses
+[global]
+function syphon_get_version() : string;
+
+// true when this platform has Syphon (the extension's library is loaded)
+[global]
+function syphon_is_supported() : bool;
+
+// The SyphonError of the last call (each call resets it)
+[global]
+function syphon_last_error_code() : int32;
+
+// The last call's error in words ("" after a success)
+[global]
+function syphon_last_error() : string;
+
+// The graphics API and card the game draws with ("Direct3D 11, NVIDIA GeForce GTX 1050"); "" before the first picture
+[global]
+function syphon_get_graphics() : string;
+
+// Destroys every sender and receiver and drops every callback. Also runs by itself at game end.
+[global, finish_fn]
+function syphon_shutdown() : unit;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sources: what other programs are sending
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Every Syphon sender on this computer, also this game's own.
+[global, bind = typed_gml, type_hint = `SyphonSourceList`]
+function syphon_get_sources() : gmval;
+
+// Calls `callback` with a SyphonSourceEvent when a source appears, changes or goes away (Added comes for the ones already
+// there). undefined stops it.
+[global]
+function syphon_set_on_sources([type_hint = `func?`] callback : gmval) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Senders: the game's picture for other programs
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Makes a sender. Other programs see it under this name from its first frame on (syphon_sender_send_surface).
+// `callback` (or undefined) gets a SyphonSenderEvent. Returns the sender (> 0) or a SyphonError (< 0).
+[global]
+function syphon_sender_create(name : string, [type_hint = `func?`] callback : gmval) : int32;
+
+// Stops sending and removes the sender from other programs' lists.
+[global]
+function syphon_sender_destroy(sender : int32) : int32;
+
+[global]
+function syphon_sender_exists(sender : int32) : bool;
+
+// The name other programs see
+[global]
+function syphon_sender_get_name(sender : int32) : string;
+
+// What to do with the alpha channel (SyphonAlpha). Default Keep.
+[global]
+function syphon_sender_set_alpha(sender : int32, mode : int32) : int32;
+
+// The format sent (SyphonFormat). Default Bgra8.
+[global]
+function syphon_sender_set_format(sender : int32, format : int32) : int32;
+
+// Sends the picture at this size, scaled on the GPU. 0, 0 (the default) sends it at the surface's own size.
+[global]
+function syphon_sender_set_size(sender : int32, width : int32, height : int32) : int32;
+
+// Sends at most this many frames per second: extra syphon_sender_send_* calls in between are skipped (they cost nothing
+// and return Ok). 0 (the default) sends every call.
+[global]
+function syphon_sender_set_frame_rate(sender : int32, fps : real) : int32;
+
+// The size of the last frame sent (0 before the first)
+[global]
+function syphon_sender_get_width(sender : int32) : int32;
+
+[global]
+function syphon_sender_get_height(sender : int32) : int32;
+
+// How many frames were sent, and how many per second lately
+[global]
+function syphon_sender_get_frame_count(sender : int32) : int32;
+
+[global]
+function syphon_sender_get_fps(sender : int32) : real;
+
+// 1 when at least one program is watching, 0 when none is (Syphon does not tell how many). No one watching: you may
+// skip drawing and sending.
+[global]
+function syphon_sender_get_receiver_count(sender : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Receivers: another program's picture in the game
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Makes a receiver for a source: a SyphonSource.id or a name, or "" for
+// the first source that is not this game's.
+// The source does not have to exist yet: the receiver waits for it, and waits again when it goes away.
+// `callback` (or undefined) gets a SyphonReceiverEvent. Returns the receiver (> 0) or a SyphonError (< 0).
+[global]
+function syphon_receiver_create(source : string, [type_hint = `func?`] callback : gmval) : int32;
+
+[global]
+function syphon_receiver_destroy(receiver : int32) : int32;
+
+[global]
+function syphon_receiver_exists(receiver : int32) : bool;
+
+// Switches to another source (as in syphon_receiver_create)
+[global]
+function syphon_receiver_set_source(receiver : int32, source : string) : int32;
+
+// The id of the connected source, "" while there is none
+[global]
+function syphon_receiver_get_source(receiver : int32) : string;
+
+[global]
+function syphon_receiver_is_connected(receiver : int32) : bool;
+
+// The picture's size (0 while unknown) and SyphonFormat
+[global]
+function syphon_receiver_get_width(receiver : int32) : int32;
+
+[global]
+function syphon_receiver_get_height(receiver : int32) : int32;
+
+[global]
+function syphon_receiver_get_format(receiver : int32) : int32;
+
+// true when the last syphon_receiver_receive_* call brought a new picture
+[global]
+function syphon_receiver_is_new_frame(receiver : int32) : bool;
+
+// How many new frames were received, and how many per second lately
+[global]
+function syphon_receiver_get_frame_count(receiver : int32) : int32;
+
+[global]
+function syphon_receiver_get_fps(receiver : int32) : real;
+
+// true when a picture arrived: Syphon always shares it on the GPU
+[global]
+function syphon_receiver_is_gpu(receiver : int32) : bool;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Internal: used by the GMSyphon_Tools script
+// ---------------------------------------------------------------------------------------------------------------------
+
+// The game's Direct3D 11 device and immediate context (os_get_info), as numbers. Other platforms ignore them.
+[global]
+function __syphon_set_graphics(device : real, context : real) : int32;
+
+// 1: send a frame now, 0: not yet (frame rate limit), < 0: SyphonError
+[global]
+function __syphon_sender_begin(sender : int32) : int32;
+
+// Sends the current render target
+[global]
+function __syphon_sender_send_target(sender : int32) : int32;
+
+// Sends width * height * 4 bytes (R, G, B, A; top row first)
+[global]
+function __syphon_sender_send_pixels(sender : int32, [type_hint = buffer] buffer, width : int32, height : int32) : int32;
+
+// 1: a new picture, 0: the same picture as before, < 0: SyphonError
+[global]
+function __syphon_receiver_poll(receiver : int32) : int32;
+
+// Draws the picture over the whole current render target
+[global]
+function __syphon_receiver_draw_target(receiver : int32) : int32;
+
+// Writes width * height * 4 bytes (R, G, B, A; top row first)
+[global]
+function __syphon_receiver_read_pixels(receiver : int32, [type_hint = buffer] buffer) : int32;
