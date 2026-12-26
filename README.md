@@ -10,6 +10,19 @@ prefix `spout_` instead of `syphon_`.
 - **On the GPU**: the picture never goes through main memory.
 - Buffers work too, for pictures you make or read as bytes (these do go through the CPU).
 
+## When to use it
+
+**A good choice for:**
+
+- Sending a clean game picture with transparency to programs that read Syphon on the same Mac.
+- Stage shows and art pieces that mix live pictures from several Mac programs, all on the graphics card.
+
+**Better with something else:**
+
+- Normal streaming of a game: OBS can capture the game by itself, with no code and no extension.
+- Any window or monitor whose program doesn't send Syphon: use GMScreenCapture. On Windows, use GMSpout.
+- Shows that can't risk surprises: test first, since we never tried it with OBS, VDMX or Resolume themselves.
+
 ## Quick start
 
 ```gml
