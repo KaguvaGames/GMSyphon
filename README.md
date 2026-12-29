@@ -108,12 +108,12 @@ the autotest page. Put the extension in your game with the `GMSyphon` extension,
 
 ## Support
 
-GMSyphon is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMSyphon is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licences
 
-GMSyphon: free to use, also in games you sell. Your game's credits must say "Uses GMSyphon by Kaguva Games". See [LICENSE](LICENSE).
+GMSyphon: free to use, also in games you sell. Your game's credits must say "Uses GMSyphon by Kaguva". See [LICENSE](LICENSE).
 
 GMSyphon contains the Syphon framework's sources, Copyright 2010 bangnoise (Tom Butterworth) and vade (Anton Marini), under
 the simplified BSD licence (`source/GMSyphon_gml/extensions/GMSyphon/source/third_party/Syphon/License.txt`). A game that
